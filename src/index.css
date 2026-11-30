@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@keyframes subtle-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+.animate-subtle-shake {
+  animation: subtle-shake 250ms ease-in-out both;
+}
+
+.barcode-safe-zone {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+  color-scheme: light !important;
+  forced-color-adjust: none;
+}
