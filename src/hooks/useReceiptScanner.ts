@@ -125,7 +125,7 @@ export function useReceiptScanner() {
           totalFiles: total,
           stage: 'waiting_engine',
           fileProgress: 0,
-          statusMessage: `Fotoğraf ${current} / ${total} işleniyor...`,
+          statusMessage: `Fotoğraf ${current} / ${total} işleniyor…`,
         });
 
         await initializeOcrEngine();
@@ -136,7 +136,7 @@ export function useReceiptScanner() {
           totalFiles: total,
           stage: 'preprocessing',
           fileProgress: 10,
-          statusMessage: `Fotoğraf ${current} / ${total} işleniyor...`,
+          statusMessage: `Fotoğraf ${current} / ${total} işleniyor…`,
         });
 
         let canvas: HTMLCanvasElement | null = null;
@@ -149,7 +149,7 @@ export function useReceiptScanner() {
             totalFiles: total,
             stage: 'recognizing',
             fileProgress: 15,
-            statusMessage: `Fotoğraf ${current} / ${total} işleniyor...`,
+            statusMessage: `Fotoğraf ${current} / ${total} işleniyor…`,
           });
 
           const primaryText = await recognizeCanvas(
@@ -273,7 +273,7 @@ export function useReceiptScanner() {
         setQueueState((prev) => ({
           ...prev,
           totalFiles: totalQueuedCountRef.current,
-          statusMessage: `Fotoğraf ${prev.currentIndex} / ${totalQueuedCountRef.current} işleniyor...`,
+          statusMessage: `Fotoğraf ${prev.currentIndex} / ${totalQueuedCountRef.current} işleniyor…`,
         }));
       }
 
@@ -282,18 +282,13 @@ export function useReceiptScanner() {
     [processQueue],
   );
 
-  const toggleScanned = useCallback(
-    (id: string) => {
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === id ? { ...item, isScanned: !item.isScanned } : item,
-        ),
-      );
-      triggerHaptic('success');
-      triggerCardShake(id);
-    },
-    [triggerCardShake],
-  );
+  const toggleScanned = useCallback((id: string) => {
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, isScanned: !item.isScanned } : item,
+      ),
+    );
+  }, []);
 
   const updateItem = useCallback(
     (id: string, patch: ItemUpdatePatch) => {

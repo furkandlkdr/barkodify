@@ -1,19 +1,19 @@
 import { useState, type DragEvent } from 'react';
-import { Camera, FileText, Plus, ShieldCheck, Upload } from 'lucide-react';
+import { Camera, FileText, ImagePlus } from 'lucide-react';
 
 interface UploadZoneProps {
   isProcessing: boolean;
-  onPickFiles: () => void;
+  onCaptureCamera: () => void;
+  onPickGallery: () => void;
   onDropFiles: (files: FileList) => void;
-  onOpenManual: () => void;
   onLoadSample: () => void;
 }
 
 export function UploadZone({
   isProcessing,
-  onPickFiles,
+  onCaptureCamera,
+  onPickGallery,
   onDropFiles,
-  onOpenManual,
   onLoadSample,
 }: UploadZoneProps) {
   const [isDragging, setIsDragging] = useState(false);
@@ -41,84 +41,70 @@ export function UploadZone({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`rounded-3xl border-2 border-dashed p-6 text-center transition-all sm:p-8 ${
+      className={`rounded-2xl border p-5 text-center transition-colors sm:p-6 ${
         isDragging
-          ? 'border-sky-500 bg-sky-50/70 dark:border-sky-400 dark:bg-sky-950/40'
-          : 'border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900'
+          ? 'border-sky-600 bg-sky-50/70 dark:border-sky-400 dark:bg-sky-950/40'
+          : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'
       }`}
     >
-      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-md dark:bg-sky-500 dark:text-slate-950">
-        <Camera className="h-8 w-8" />
-      </div>
-
-      <h2 className="mt-4 text-lg font-extrabold text-slate-900 dark:text-slate-100 sm:text-xl">
-        POS Fiş Fotoğraflarını Yükleyin
+      <h2 className="text-balance text-base font-bold text-slate-950 dark:text-slate-50 sm:text-lg">
+        Fiş Fotoğrafı Yükle
       </h2>
-      <p className="mx-auto mt-2 max-w-md text-sm text-slate-600 dark:text-slate-400">
-        İptal edilen satış ekranının birden fazla fotoğrafını tek seferde
-        seçebilirsiniz. Sistem tüm satırları sırayla okuyup otomatik
-        birleştirir.
+      <p className="mx-auto mt-1.5 max-w-sm text-pretty text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+        Kasa ekranından fiş fotoğraflarını çekin veya galeriden seçin; okutulacak
+        barkodları tek listede toplayalım.
       </p>
 
-      <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+      <div className="mx-auto mt-5 grid max-w-sm grid-cols-2 gap-2.5">
         <button
           type="button"
-          onClick={onPickFiles}
+          onClick={onCaptureCamera}
           disabled={isProcessing}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-6 py-3.5 text-sm font-bold text-white shadow-md transition-transform hover:bg-slate-800 active:scale-[0.98] disabled:opacity-50 sm:w-auto dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"
+          className="inline-flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-slate-900 px-3 py-3 text-xs font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 active:scale-[0.98] disabled:opacity-50 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-slate-900"
         >
-          <Upload className="h-4.5 w-4.5" />
-          Fiş Fotoğraflarını Seç / Çek
+          <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Kamera ile Çek</span>
         </button>
 
         <button
           type="button"
-          onClick={onOpenManual}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-5 py-3.5 text-sm font-bold text-slate-800 hover:bg-slate-50 active:scale-[0.98] sm:w-auto dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+          onClick={onPickGallery}
+          disabled={isProcessing}
+          className="inline-flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 py-3 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 active:scale-[0.98] disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-slate-900"
         >
-          <Plus className="h-4.5 w-4.5" />
-          Manuel Barkod Ekle
+          <ImagePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Galeriden Seç</span>
         </button>
       </div>
 
-      <div className="mt-4">
+      <div className="mt-3">
         <button
           type="button"
           onClick={onLoadSample}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 underline-offset-4 hover:underline dark:text-sky-400"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 underline-offset-4 transition-colors hover:text-slate-950 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:text-slate-300 dark:hover:text-white dark:focus-visible:ring-sky-400"
         >
-          <FileText className="h-3.5 w-3.5" />
-          Örnek Fişle Hızlı Önizle
+          <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Örnek fişle dene</span>
         </button>
       </div>
 
-      <div className="mt-6 grid gap-2 rounded-2xl bg-slate-50 p-3.5 text-left text-xs text-slate-600 sm:grid-cols-3 dark:bg-slate-800/60 dark:text-slate-300">
+      <div className="mt-4 grid gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50 p-3.5 text-left text-xs text-slate-700 sm:grid-cols-2 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200">
         <div>
-          <p className="font-bold text-slate-800 dark:text-slate-100">
-            1. Dik ve Net Çekim
+          <p className="font-bold text-slate-900 dark:text-slate-100">
+            Dik ve net çekim
           </p>
-          <p className="mt-0.5 opacity-85">
-            POS monitörünü mümkün olduğunca dik açıyla çerçeveleyin.
+          <p className="mt-0.5 leading-relaxed text-slate-600 dark:text-slate-300">
+            Fiş ekranını dik açıyla, tüm satırlar görünecek şekilde çekin.
           </p>
         </div>
         <div>
-          <p className="font-bold text-slate-800 dark:text-slate-100">
-            2. Kaydırmalı Çoklu Fiş
+          <p className="font-bold text-slate-900 dark:text-slate-100">
+            Çoklu fiş birleştirme
           </p>
-          <p className="mt-0.5 opacity-85">
-            Üst üste binen satırlar sıra+barkod anahtarıyla tekilleştirilir.
+          <p className="mt-0.5 leading-relaxed text-slate-600 dark:text-slate-300">
+            Birden fazla fiş görselini otomatik birleştirir, eksik satır varsa
+            uyarır.
           </p>
-        </div>
-        <div className="flex items-start gap-2">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-          <div>
-            <p className="font-bold text-slate-800 dark:text-slate-100">
-              3. %100 Cihaz İçi
-            </p>
-            <p className="mt-0.5 opacity-85">
-              Görseller tarayıcıdan dışarı çıkmaz, sunucuya gönderilmez.
-            </p>
-          </div>
         </div>
       </div>
     </section>

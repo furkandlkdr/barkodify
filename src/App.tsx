@@ -1,18 +1,24 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
+  Camera,
   ImagePlus,
   Plus,
   RotateCcw,
   ScanBarcode,
-  Sun,
 } from 'lucide-react';
 import { BarcodeCard } from './components/BarcodeCard';
 import { EngineStatusBar } from './components/EngineStatusBar';
 import { ManualBarcodeModal } from './components/ManualBarcodeModal';
 import { RawOcrDrawer } from './components/RawOcrDrawer';
-import { ReceiptSummaryBar } from './components/ReceiptSummaryBar';
+import {
+  ReceiptBottomSummary,
+  ReceiptSummaryBar,
+} from './components/ReceiptSummaryBar';
 import { UploadZone } from './components/UploadZone';
-import { useReceiptScanner, type ManualBarcodeInput } from './hooks/useReceiptScanner';
+import {
+  useReceiptScanner,
+  type ManualBarcodeInput,
+} from './hooks/useReceiptScanner';
 
 export default function App() {
   const {
@@ -34,7 +40,8 @@ export default function App() {
     retryEngine,
   } = useReceiptScanner();
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
   const [manualInitialRow, setManualInitialRow] = useState<number | undefined>(
     undefined,
@@ -53,12 +60,16 @@ export default function App() {
     if (e.target.files && e.target.files.length > 0) {
       enqueueFiles(e.target.files);
     }
-    // Clear input value so selecting the exact same file again triggers onChange
+    // Clear input value so selecting or capturing again triggers onChange
     e.target.value = '';
   };
 
-  const openFilePicker = () => {
-    fileInputRef.current?.click();
+  const openCameraPicker = () => {
+    cameraInputRef.current?.click();
+  };
+
+  const openGalleryPicker = () => {
+    galleryInputRef.current?.click();
   };
 
   const openManualModal = (rowIndex?: number) => {
@@ -99,58 +110,92 @@ export default function App() {
     return items.reduce((max, item) => Math.max(max, item.rowIndex), 0) + 1;
   }, [items, missingRows]);
 
+  const hasItems = items.length > 0;
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="min-h-screen overflow-x-clip bg-slate-100/70 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <input
-        ref={fileInputRef}
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={handleFileChange}
+        className="hidden"
+        aria-label="Kamera ile fiş çek"
+      />
+      <input
+        ref={galleryInputRef}
         type="file"
         accept="image/*"
         multiple
         onChange={handleFileChange}
         className="hidden"
-        aria-label="Fiş fotoğrafı seç"
+        aria-label="Galeriden fiş seç"
       />
 
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/90">
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-sky-500 dark:text-slate-950">
-              <ScanBarcode className="h-5 w-5" />
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/95">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-sky-500 dark:text-slate-950">
+              <ScanBarcode className="h-5 w-5" aria-hidden="true" />
             </div>
-            <div>
-              <h1 className="text-base font-extrabold leading-tight tracking-tight">
+            <div className="min-w-0">
+              <h1
+                translate="no"
+                className="truncate text-sm font-extrabold leading-tight tracking-tight sm:text-base"
+              >
                 Barkodify
               </h1>
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <p className="truncate text-xs font-medium text-slate-600 dark:text-slate-300">
                 POS İptal &amp; Tekrar Okutma
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => openManualModal()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-slate-800 active:scale-[0.98] dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Manuel Barkod Ekle</span>
-          </button>
+          {hasItems ? (
+            <button
+              type="button"
+              onClick={handleClearClick}
+              className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 active:scale-[0.98] dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-slate-950 ${
+                confirmClear
+                  ? 'bg-red-600 text-white hover:bg-red-700'
+                  : 'border border-slate-300 bg-white text-slate-700 hover:bg-red-50 hover:text-red-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-red-950/60 dark:hover:text-red-300'
+              }`}
+            >
+              <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{confirmClear ? 'Emin misin?' : 'Temizle'}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => openManualModal()}
+              className="inline-flex min-h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 active:scale-[0.98] dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-slate-950"
+            >
+              <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Manuel Ekle</span>
+            </button>
+          )}
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl space-y-4 px-4 py-4 pb-10">
+      <main
+        className={`mx-auto max-w-2xl space-y-3 px-3.5 pt-3.5 sm:px-4 ${
+          hasItems ? 'pb-24' : 'pb-8'
+        }`}
+      >
         <EngineStatusBar
           engineState={engineState}
           queueState={queueState}
+          hasItems={hasItems}
           onRetryEngine={retryEngine}
         />
 
-        {items.length === 0 ? (
+        {!hasItems ? (
           <UploadZone
             isProcessing={queueState.isProcessing}
-            onPickFiles={openFilePicker}
+            onCaptureCamera={openCameraPicker}
+            onPickGallery={openGalleryPicker}
             onDropFiles={(files) => enqueueFiles(files)}
-            onOpenManual={() => openManualModal()}
             onLoadSample={loadSampleReceipt}
           />
         ) : (
@@ -158,55 +203,12 @@ export default function App() {
             <ReceiptSummaryBar
               summary={summary}
               missingRows={missingRows}
-              totalCards={items.length}
-              scannedCards={scannedCardsCount}
               invalidCardsCount={invalidCardsCount}
               alertShakeNonce={alertShakeNonce}
               onAddMissingRow={(rowIndex) => openManualModal(rowIndex)}
             />
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={openFilePicker}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white shadow-xs hover:bg-slate-800 active:scale-[0.98] sm:flex-initial dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"
-              >
-                <ImagePlus className="h-4 w-4" />
-                + Fotoğraf Ekle
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openManualModal()}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-100 active:scale-[0.98] sm:flex-initial dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
-              >
-                <Plus className="h-4 w-4" />
-                Manuel Barkod Ekle
-              </button>
-
-              <button
-                type="button"
-                onClick={handleClearClick}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors active:scale-[0.98] sm:ml-auto ${
-                  confirmClear
-                    ? 'bg-red-600 text-white hover:bg-red-700'
-                    : 'border border-slate-300 bg-white text-slate-700 hover:bg-red-50 hover:text-red-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-red-950/60 dark:hover:text-red-300'
-                }`}
-              >
-                <RotateCcw className="h-4 w-4" />
-                {confirmClear ? 'Emin misiniz?' : 'Yeni Fiş / Temizle'}
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2 rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-medium text-slate-600 dark:bg-slate-900 dark:text-slate-400">
-              <Sun className="h-4 w-4 shrink-0 text-amber-500" />
-              <span>
-                Datalogic QuickScan QD2430 okuma başarısı için ekran parlaklığını
-                yükseltmeniz önerilir.
-              </span>
-            </div>
-
-            <section className="space-y-3" aria-label="Barkod Kartları">
+            <section className="space-y-2.5" aria-label="Barkod Kartları">
               {items.map((item) => (
                 <BarcodeCard
                   key={item.id}
@@ -219,14 +221,64 @@ export default function App() {
               ))}
             </section>
 
+            <ReceiptBottomSummary
+              summary={summary}
+              totalCards={items.length}
+              scannedCards={scannedCardsCount}
+            />
+
             <RawOcrDrawer logs={rawLogs} />
           </>
         )}
 
-        <footer className="pt-2 text-center text-[11px] font-medium text-slate-400 dark:text-slate-500">
-          %100 cihaz içi OCR · Sunucuya veri gönderilmez
+        <footer className="pt-3 text-center text-xs font-medium text-slate-600 dark:text-slate-300">
+          Made with ❤️ by{' '}
+          <a
+            href="https://furkan.software"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-sm font-semibold text-slate-900 underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 dark:text-white dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-slate-950"
+          >
+            Nafair
+          </a>
         </footer>
       </main>
+
+      {hasItems && (
+        <nav
+          aria-label="Hızlı İşlem Çubuğu"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/95"
+        >
+          <div className="mx-auto grid max-w-2xl grid-cols-3 gap-2 px-3.5 py-2.5 sm:px-4">
+            <button
+              type="button"
+              onClick={openCameraPicker}
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 active:scale-[0.98] dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-slate-950"
+            >
+              <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Kamera</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={openGalleryPicker}
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-slate-950"
+            >
+              <ImagePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Galeri</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openManualModal()}
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-slate-950"
+            >
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Manuel</span>
+            </button>
+          </div>
+        </nav>
+      )}
 
       <ManualBarcodeModal
         isOpen={isManualModalOpen}

@@ -49,6 +49,7 @@ describe('ean13 and OCR digit normalization', () => {
   it('normalizes OCR character confusions strictly for numeric strings', () => {
     expect(normalizeOcrDigits('4O3OOOOO425l5')).toBe('4030000042515');
     expect(normalizeOcrDigits('BSI|O')).toBe('85110');
+    expect(normalizeOcrDigits('iİı')).toBe('111');
     expect(sanitizeBarcodeInput('4O30000-0425l5', true)).toBe(
       '4030000042515',
     );

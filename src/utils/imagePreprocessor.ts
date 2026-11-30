@@ -112,6 +112,22 @@ export function applyGaussianBlur3x3(
 }
 
 /**
+ * Applies three 3x3 Gaussian blur passes to suppress high-frequency LCD pixel-grid moiré
+ * while keeping row numbers and price text sharp for OCR.
+ */
+export function applyMoireSmoothing(
+  gray: Uint8Array,
+  width: number,
+  height: number,
+): Uint8Array {
+  let current = gray;
+  for (let pass = 0; pass < 3; pass += 1) {
+    current = applyGaussianBlur3x3(current, width, height);
+  }
+  return current;
+}
+
+/**
  * Normalizes dark-mode POS screens if needed, then applies O(W*H) integral-image
  * adaptive local thresholding and contrast boost to isolate crisp dark text on white background.
  */
@@ -183,10 +199,13 @@ export function applyAdaptiveContrast(
       const diff = pixel - localMean;
 
       // Push background cleanly to 255 while sharpening dark ink toward 0
-      if (diff >= -6) {
+      if (diff >= -10) {
         output[rowOffset + x] = 255;
       } else {
-        const boosted = Math.max(0, Math.min(255, Math.round(255 + (diff + 6) * 9)));
+        const boosted = Math.max(
+          0,
+          Math.min(255, Math.round(255 + (diff + 10) * 7)),
+        );
         output[rowOffset + x] = boosted;
       }
     }
@@ -253,7 +272,7 @@ export async function preprocessImageForOcr(
 
     const imageData = ctx.getImageData(0, 0, width, height);
     const gray = toGrayscale(imageData.data, width, height);
-    const smoothed = applyGaussianBlur3x3(gray, width, height);
+    const smoothed = applyMoireSmoothing(gray, width, height);
     const enhanced = applyAdaptiveContrast(smoothed, width, height);
 
     const outRgba = imageData.data;

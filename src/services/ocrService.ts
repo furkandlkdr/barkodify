@@ -15,7 +15,7 @@ let activeRecognitionProgressCb: ((progress: number) => void) | null = null;
 
 let currentState: OcrEngineState = {
   phase: 'initializing_core',
-  statusMessage: 'Okuyucu motoru hazırlanıyor...',
+  statusMessage: 'Hazırlanıyor…',
   progress: 0,
 };
 
@@ -59,7 +59,7 @@ function handleLoggerMessage(msg: LoggerMessage): void {
   ) {
     updateState({
       phase: 'initializing_core',
-      statusMessage: 'Okuyucu motoru hazırlanıyor...',
+      statusMessage: 'Hazırlanıyor…',
       progress: Math.max(5, Math.round(pct * 0.4)),
     });
     return;
@@ -71,7 +71,7 @@ function handleLoggerMessage(msg: LoggerMessage): void {
   ) {
     updateState({
       phase: 'loading_model',
-      statusMessage: 'OCR modeli yükleniyor...',
+      statusMessage: 'Okuyucu yükleniyor…',
       progress: 40 + Math.round(pct * 0.55),
     });
   }
@@ -91,7 +91,7 @@ export async function initializeOcrEngine(): Promise<Worker> {
 
   updateState({
     phase: 'initializing_core',
-    statusMessage: 'Okuyucu motoru hazırlanıyor...',
+    statusMessage: 'Hazırlanıyor…',
     progress: 5,
   });
 
@@ -109,7 +109,7 @@ export async function initializeOcrEngine(): Promise<Worker> {
       workerInstance = worker;
       updateState({
         phase: 'ready',
-        statusMessage: 'Sistem hazır, fiş fotoğrafı yükleyin',
+        statusMessage: 'Sistem hazır, fiş fotoğrafı yükleyebilirsiniz',
         progress: 100,
       });
       return worker;
@@ -121,7 +121,7 @@ export async function initializeOcrEngine(): Promise<Worker> {
         err instanceof Error ? err.message : 'Bilinmeyen başlatma hatası';
       updateState({
         phase: 'error',
-        statusMessage: 'OCR motoru başlatılamadı',
+        statusMessage: 'Okuyucu başlatılamadı',
         progress: 0,
         errorMessage: reason,
       });

@@ -4,6 +4,9 @@ const OCR_DIGIT_MAP: Record<string, string> = {
   Q: '0',
   D: '0',
   I: '1',
+  i: '1',
+  İ: '1',
+  ı: '1',
   l: '1',
   '|': '1',
   '!': '1',
@@ -22,7 +25,10 @@ const OCR_DIGIT_MAP: Record<string, string> = {
  * such as barcodes, row numbers, quantities, and prices.
  */
 export function normalizeOcrDigits(raw: string): string {
-  return raw.replace(/[OoQDIl|!ZzSsGBgq]/g, (ch) => OCR_DIGIT_MAP[ch] ?? ch);
+  return raw.replace(
+    /[OoQDIiİıl|!ZzSsGBgq]/g,
+    (ch) => OCR_DIGIT_MAP[ch] ?? ch,
+  );
 }
 
 /**
@@ -43,7 +49,8 @@ export function parseTurkishPrice(raw: string): number | null {
 
   let cleaned = normalizeOcrDigits(raw)
     .replace(/\b(?:TL|T1|IL|TRY)\b/gi, '')
-    .replace(/[₺\s]/g, '');
+    .replace(/[₺€:;]/g, '')
+    .replace(/\s+/g, '');
 
   // Keep only digits, dots, and commas
   cleaned = cleaned.replace(/[^0-9.,]/g, '');

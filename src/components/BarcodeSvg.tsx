@@ -70,7 +70,7 @@ export function BarcodeSvg({ value, format }: BarcodeSvgProps) {
 
   return (
     <div
-      className="barcode-safe-zone flex w-full flex-col items-center justify-center rounded-xl border border-slate-200 px-5 py-3.5 sm:px-7 sm:py-4"
+      className="barcode-safe-zone flex min-h-[128px] w-full flex-col items-center justify-center rounded-xl border border-slate-200 px-5 py-3.5 sm:px-7 sm:py-4"
       style={{
         backgroundColor: '#FFFFFF',
         color: '#000000',

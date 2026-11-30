@@ -1,4 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import {
   AlertOctagon,
   Check,
@@ -35,6 +40,7 @@ export function BarcodeCard({
   onDelete,
 }: BarcodeCardProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
 
   const [draftBarcode, setDraftBarcode] = useState(item.barcode);
@@ -53,7 +59,16 @@ export function BarcodeCard({
     return () => window.clearTimeout(timer);
   }, [shakeNonce]);
 
+  useEffect(() => {
+    if (!confirmDelete) {
+      return;
+    }
+    const timer = window.setTimeout(() => setConfirmDelete(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, [confirmDelete]);
+
   const openEditor = () => {
+    setConfirmDelete(false);
     setDraftBarcode(item.barcode);
     setDraftQuantity(item.quantity);
     setDraftName(item.productName);
@@ -80,6 +95,16 @@ export function BarcodeCard({
     setIsEditing(false);
   };
 
+  const handleCardKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (isEditing || e.target !== e.currentTarget) {
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onToggleScanned(item.id);
+    }
+  };
+
   const draftCleanBarcode = sanitizeBarcodeInput(draftBarcode, false);
   const draftValidation = validateEan13(draftCleanBarcode);
   const parsedDraftPrice = parseTurkishPrice(draftUnitPrice) ?? 0;
@@ -88,23 +113,34 @@ export function BarcodeCard({
   );
 
   const cardBorderClass = !item.isValidBarcode
-    ? 'border-2 border-red-500 ring-2 ring-red-500/20 dark:border-red-500'
+    ? 'border-2 border-red-600 dark:border-red-500'
     : item.isScanned
-      ? 'border-2 border-emerald-500/70 dark:border-emerald-600/70'
+      ? 'border-2 border-emerald-600/70 dark:border-emerald-500/70'
       : 'border border-slate-200 dark:border-slate-800';
+
+  const barcodeInputId = `edit-barcode-${item.id}`;
+  const qtyInputId = `edit-qty-${item.id}`;
+  const nameInputId = `edit-name-${item.id}`;
+  const priceInputId = `edit-price-${item.id}`;
 
   return (
     <article
       id={`barcode-card-${item.id}`}
+      role={isEditing ? undefined : 'button'}
+      tabIndex={isEditing ? undefined : 0}
+      aria-pressed={isEditing ? undefined : item.isScanned}
       onClick={() => {
         if (!isEditing) {
           onToggleScanned(item.id);
         }
       }}
+      onKeyDown={handleCardKeyDown}
       onAnimationEnd={() => setIsShaking(false)}
-      className={`group relative overflow-hidden rounded-2xl bg-white p-3.5 shadow-sm transition-all sm:p-4 dark:bg-slate-900 ${cardBorderClass} ${
-        !isEditing ? 'cursor-pointer active:scale-[0.995]' : ''
-      } ${item.isScanned && !isEditing ? 'opacity-55' : 'opacity-100'} ${
+      className={`group relative overflow-hidden rounded-2xl bg-white p-3.5 transition-[opacity,border-color] sm:p-4 dark:bg-slate-900 ${cardBorderClass} ${
+        !isEditing
+          ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-slate-950'
+          : ''
+      } ${item.isScanned && !isEditing ? 'opacity-45' : 'opacity-100'} ${
         isShaking ? 'animate-subtle-shake' : ''
       }`}
     >
@@ -112,50 +148,52 @@ export function BarcodeCard({
       <div className="mb-3 flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold tabular-nums text-slate-800 dark:bg-slate-800 dark:text-slate-100">
               {item.isManual ? `Manuel · #${item.rowIndex}` : `#${item.rowIndex}`}
             </span>
 
             {item.isScanned && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-bold text-white shadow-xs">
-                <CheckCircle2 className="h-3.5 w-3.5" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-700 px-2.5 py-0.5 text-xs font-bold text-white dark:bg-emerald-600">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 Okutuldu
               </span>
             )}
 
             {!item.isValidBarcode && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-0.5 text-xs font-bold text-white shadow-xs">
-                <AlertOctagon className="h-3.5 w-3.5" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-0.5 text-xs font-bold text-white">
+                <AlertOctagon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 Hatalı / Kontrol Gerekli
               </span>
             )}
           </div>
 
-          <h3 className="truncate text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
+          <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug text-slate-950 dark:text-slate-50">
             {item.productName}
           </h3>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-600 dark:text-slate-400">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs tabular-nums text-slate-700 dark:text-slate-200">
             {item.lineTotal > 0 || item.unitPrice > 0 ? (
               item.quantity >= 2 ? (
                 <span>
                   {formatTurkishPrice(item.unitPrice)} TL × {item.quantity} ={' '}
-                  <strong className="text-slate-900 dark:text-slate-100">
+                  <strong className="text-slate-950 dark:text-white">
                     {formatTurkishPrice(item.lineTotal)} TL
                   </strong>
                 </span>
               ) : (
-                <strong className="text-slate-900 dark:text-slate-100">
+                <strong className="text-slate-950 dark:text-white">
                   {formatTurkishPrice(item.lineTotal || item.unitPrice)} TL
                 </strong>
               )
             ) : (
-              <span>Fiyat bilgisi yok</span>
+              <span className="text-slate-600 dark:text-slate-300">
+                Fiyat bilgisi yok
+              </span>
             )}
 
             {!item.isValidBarcode && (
-              <span className="font-semibold text-red-600 dark:text-red-400">
-                {item.barcodeError} · CODE128 ile çizildi
+              <span className="font-semibold text-red-700 dark:text-red-300">
+                Barkod numarasını kontrol edin
               </span>
             )}
           </div>
@@ -166,24 +204,46 @@ export function BarcodeCard({
             className="flex shrink-0 items-center gap-1"
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              type="button"
-              onClick={openEditor}
-              aria-label="Barkodu düzenle"
-              title="Düzenle"
-              className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-            >
-              <Pencil className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onDelete(item.id)}
-              aria-label="Kartı sil"
-              title="Sil"
-              className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-950/60 dark:hover:text-red-400"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
+            {confirmDelete ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onDelete(item.id)}
+                  className="min-h-10 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 active:scale-[0.98]"
+                >
+                  Emin misiniz?
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  aria-label="Silmeyi iptal et"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={openEditor}
+                  aria-label="Barkodu düzenle"
+                  title="Düzenle"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white dark:focus-visible:ring-sky-400"
+                >
+                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  aria-label="Kartı sil"
+                  title="Sil"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 dark:text-slate-300 dark:hover:bg-red-950/60 dark:hover:text-red-300"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -197,64 +257,75 @@ export function BarcodeCard({
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label
+                htmlFor={barcodeInputId}
+                className="mb-1 block text-xs font-semibold text-slate-800 dark:text-slate-200"
+              >
                 Barkod Numarası
               </label>
               <input
+                id={barcodeInputId}
+                name="barcode"
                 type="text"
                 inputMode="numeric"
+                autoComplete="off"
+                spellCheck={false}
                 value={draftBarcode}
                 onChange={(e) => setDraftBarcode(e.target.value)}
                 required
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm font-bold text-slate-900 focus:border-sky-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-base font-bold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus-visible:ring-sky-400"
               />
               <p
-                className={`mt-1 text-[11px] font-semibold ${
+                className={`mt-1 text-xs font-semibold ${
                   draftValidation.isValid
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-amber-700 dark:text-amber-400'
+                    ? 'text-emerald-700 dark:text-emerald-300'
+                    : 'text-amber-800 dark:text-amber-300'
                 }`}
               >
                 {draftValidation.isValid
-                  ? 'Geçerli EAN-13'
-                  : `${draftValidation.reason ?? 'Standart dışı'} (CODE128 çizilecek)`}
+                  ? 'Geçerli barkod'
+                  : 'Standart dışı barkod (yine de okutulabilir)'}
               </p>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label
+                htmlFor={qtyInputId}
+                className="mb-1 block text-xs font-semibold text-slate-800 dark:text-slate-200"
+              >
                 Adet
               </label>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() =>
-                    setDraftQuantity((q) => Math.max(1, q - 1))
-                  }
+                  onClick={() => setDraftQuantity((q) => Math.max(1, q - 1))}
                   aria-label="Adet azalt"
-                  className="rounded-lg border border-slate-300 bg-white p-2 text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
-                  <Minus className="h-4 w-4" />
+                  <Minus className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <input
+                  id={qtyInputId}
+                  name="quantity"
                   type="number"
                   min={1}
                   inputMode="numeric"
+                  autoComplete="off"
                   value={draftQuantity}
                   onChange={(e) =>
                     setDraftQuantity(
                       Math.max(1, Number.parseInt(e.target.value || '1', 10)),
                     )
                   }
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-center text-sm font-bold text-slate-900 focus:border-sky-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                  className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-center text-base font-bold tabular-nums text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus-visible:ring-sky-400"
                 />
                 <button
                   type="button"
                   onClick={() => setDraftQuantity((q) => q + 1)}
                   aria-label="Adet artır"
-                  className="rounded-lg border border-slate-300 bg-white p-2 text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
-                  <Plus className="h-4 w-4" />
+                  <Plus className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -262,29 +333,42 @@ export function BarcodeCard({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label
+                htmlFor={nameInputId}
+                className="mb-1 block text-xs font-semibold text-slate-800 dark:text-slate-200"
+              >
                 Ürün Adı
               </label>
               <input
+                id={nameInputId}
+                name="productName"
                 type="text"
+                autoComplete="off"
                 value={draftName}
                 onChange={(e) => setDraftName(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus-visible:ring-sky-400"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label
+                htmlFor={priceInputId}
+                className="mb-1 block text-xs font-semibold text-slate-800 dark:text-slate-200"
+              >
                 Birim Fiyat (TL)
               </label>
               <input
+                id={priceInputId}
+                name="unitPrice"
                 type="text"
                 inputMode="decimal"
+                autoComplete="off"
+                spellCheck={false}
                 value={draftUnitPrice}
                 onChange={(e) => setDraftUnitPrice(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 focus:border-sky-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-semibold tabular-nums text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus-visible:ring-sky-400"
               />
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-xs tabular-nums text-slate-600 dark:text-slate-300">
                 Satır Toplamı: {formatTurkishPrice(previewLineTotal)} TL
               </p>
             </div>
@@ -294,17 +378,17 @@ export function BarcodeCard({
             <button
               type="button"
               onClick={() => setIsEditing(false)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
               İptal
             </button>
             <button
               type="submit"
               disabled={!draftCleanBarcode}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-40 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 disabled:opacity-40 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"
             >
-              <Check className="h-3.5 w-3.5" />
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
               Kaydet
             </button>
           </div>
@@ -313,20 +397,14 @@ export function BarcodeCard({
         <div className="space-y-2.5">
           {/* Strict quantity rule: NOTHING when quantity === 1; bold red warning ONLY when quantity >= 2 */}
           {item.quantity >= 2 && (
-            <div className="flex items-center justify-center rounded-xl border-2 border-red-600 bg-red-600 px-3 py-1.5 text-center shadow-xs">
-              <span className="text-lg font-black tracking-wider text-white">
+            <div className="flex items-center justify-center rounded-xl border-2 border-red-600 bg-red-600 px-3 py-1.5 text-center">
+              <span className="text-lg font-black tracking-wider tabular-nums text-white">
                 {item.quantity} ADET
               </span>
             </div>
           )}
 
           <BarcodeSvg value={item.barcode} format={item.barcodeFormat} />
-
-          <p className="text-center text-[11px] font-medium text-slate-400 dark:text-slate-500">
-            {item.isScanned
-              ? 'Geri almak için karta tekrar dokunun'
-              : 'Okuttuktan sonra işaretlemek için karta dokunun'}
-          </p>
         </div>
       )}
     </article>

@@ -1,5 +1,24 @@
 @import "tailwindcss";
 
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  button:not(:disabled),
+  a[href],
+  summary,
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
 @keyframes subtle-shake {
   0%,
   100% {
@@ -21,6 +40,12 @@
 
 .animate-subtle-shake {
   animation: subtle-shake 250ms ease-in-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-subtle-shake {
+    animation: none;
+  }
 }
 
 .barcode-safe-zone {
