@@ -104,7 +104,7 @@ export async function initializeOcrEngine(): Promise<Worker> {
     .then(async (worker) => {
       await worker.setParameters({
         preserve_interword_spaces: '1',
-        tessedit_pageseg_mode: PSM.AUTO,
+        tessedit_pageseg_mode: PSM.SINGLE_COLUMN,
       });
       workerInstance = worker;
       updateState({
@@ -148,7 +148,7 @@ export async function retryOcrEngine(): Promise<Worker> {
 export async function recognizeCanvas(
   canvas: HTMLCanvasElement,
   onProgress?: (progress: number) => void,
-  psm: PSM = PSM.AUTO,
+  psm: PSM = PSM.SINGLE_COLUMN,
 ): Promise<string> {
   const worker = await initializeOcrEngine();
   await worker.setParameters({

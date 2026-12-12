@@ -132,5 +132,109 @@ describe('receiptMerger', () => {
     });
 
     expect(evaluateReceiptSummary(items, null).status).toBe('no_footer');
+
+    // Count-optional footer (e.g. İade Kasası "Toplam : 2.399,97 TL")
+    expect(
+      evaluateReceiptSummary(items, {
+        expectedCount: null,
+        expectedTotal: 2399.97,
+      }),
+    ).toMatchObject({
+      status: 'verified',
+      countDiff: 0,
+      amountDiff: 0,
+    });
+
+    expect(
+      evaluateReceiptSummary(items, {
+        expectedCount: null,
+        expectedTotal: 2500.0,
+      }),
+    ).toMatchObject({
+      status: 'mismatch',
+    });
+  });
+
+  it('upgrades invalid same-row Hamming <= 2 barcodes when a valid EAN-13 arrives', () => {
+    const invalidFirst = [
+      makeItem({
+        rowIndex: 1,
+        barcode: '4090000147456',
+        isValidBarcode: false,
+        barcodeFormat: 'CODE128',
+        isScanned: true,
+        lineTotal: 2499.99,
+        unitPrice: 2499.99,
+      }),
+    ];
+    const validSecond = [
+      makeItem({
+        rowIndex: 1,
+        barcode: '4090000147436',
+        isValidBarcode: true,
+        barcodeFormat: 'EAN13',
+        lineTotal: 0,
+        unitPrice: 0,
+      }),
+    ];
+
+    const merged = mergeReceiptItems(invalidFirst, validSecond);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({
+      rowIndex: 1,
+      barcode: '4090000147436',
+      isValidBarcode: true,
+      isScanned: true,
+      lineTotal: 2499.99,
+    });
+
+    // Reverse order: valid barcode already present must not be replaced by invalid misread
+    const reverseMerged = mergeReceiptItems(validSecond, invalidFirst);
+    expect(reverseMerged).toHaveLength(1);
+    expect(reverseMerged[0]).toMatchObject({
+      rowIndex: 1,
+      barcode: '4090000147436',
+      isValidBarcode: true,
+      lineTotal: 2499.99,
+    });
+  });
+
+  it('deduplicates same-row shifted OCR barcode duplicates via edit distance <= 2', () => {
+    const validRow11 = [
+      makeItem({
+        rowIndex: 11,
+        barcode: '4090000283417',
+        isValidBarcode: true,
+        barcodeFormat: 'EAN13',
+        lineTotal: 2499.99,
+        unitPrice: 2499.99,
+      }),
+    ];
+    const shiftedInvalidRow11 = [
+      makeItem({
+        rowIndex: 11,
+        barcode: '4409000028341',
+        isValidBarcode: false,
+        barcodeFormat: 'CODE128',
+        lineTotal: 2499.99,
+        unitPrice: 2499.99,
+      }),
+    ];
+
+    const validFirstMerged = mergeReceiptItems(validRow11, shiftedInvalidRow11);
+    expect(validFirstMerged).toHaveLength(1);
+    expect(validFirstMerged[0]).toMatchObject({
+      rowIndex: 11,
+      barcode: '4090000283417',
+      isValidBarcode: true,
+    });
+
+    const invalidFirstMerged = mergeReceiptItems(shiftedInvalidRow11, validRow11);
+    expect(invalidFirstMerged).toHaveLength(1);
+    expect(invalidFirstMerged[0]).toMatchObject({
+      rowIndex: 11,
+      barcode: '4090000283417',
+      isValidBarcode: true,
+    });
   });
 });

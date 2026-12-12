@@ -49,6 +49,40 @@ export interface ItemUpdatePatch {
   unitPrice?: number;
 }
 
+function pickPreferredFooter(
+  primary: ReceiptFooterSummary | null,
+  candidate: ReceiptFooterSummary | null,
+): ReceiptFooterSummary | null {
+  if (!candidate) {
+    return primary;
+  }
+  if (!primary) {
+    return candidate;
+  }
+  if (candidate.expectedCount !== null && primary.expectedCount === null) {
+    return candidate;
+  }
+  return primary;
+}
+
+function shouldRunRescuePass(items: ReceiptItem[]): boolean {
+  if (items.length === 0) {
+    return true;
+  }
+  if (items[0].rowIndex === 2) {
+    return true;
+  }
+  if (items.some((item) => !item.isValidBarcode)) {
+    return true;
+  }
+  if (items.slice(0, -1).some((item) => item.unitPrice <= 0)) {
+    return true;
+  }
+  return items.some(
+    (item, idx) => idx > 0 && item.rowIndex - items[idx - 1].rowIndex > 1,
+  );
+}
+
 export function useReceiptScanner() {
   const [engineState, setEngineState] = useState<OcrEngineState>(() =>
     getOcrState(),
@@ -161,25 +195,62 @@ export function useReceiptScanner() {
                 fileProgress: Math.max(15, Math.min(98, pct)),
               }));
             },
-            PSM.AUTO,
+            PSM.SINGLE_COLUMN,
           );
 
           let parsed = parseReceiptText(primaryText);
 
-          // Automatic single-block fallback when AUTO segmentation finds zero rows
-          if (parsed.items.length === 0) {
+          // Conditional rescue pass (AUTO, then SINGLE_BLOCK only if still empty)
+          if (shouldRunRescuePass(parsed.items)) {
             const fallbackText = await recognizeCanvas(
               canvas,
               undefined,
-              PSM.SINGLE_BLOCK,
+              PSM.AUTO,
             );
             const fallbackParsed = parseReceiptText(fallbackText);
-            if (
-              fallbackParsed.items.length > parsed.items.length ||
-              (fallbackParsed.items.length === parsed.items.length &&
-                fallbackText.trim().length > primaryText.trim().length)
-            ) {
-              parsed = fallbackParsed;
+            const combinedItems = mergeReceiptItems(
+              parsed.items,
+              fallbackParsed.items,
+            );
+            const preferredFooter = pickPreferredFooter(
+              parsed.footer,
+              fallbackParsed.footer,
+            );
+            const improvedItems =
+              combinedItems.length !== parsed.items.length ||
+              combinedItems.some((item, idx) => {
+                const orig = parsed.items[idx];
+                return (
+                  !orig ||
+                  orig.id !== item.id ||
+                  item.unitPrice > orig.unitPrice ||
+                  (item.isValidBarcode && !orig.isValidBarcode)
+                );
+              });
+
+            if (improvedItems || (!parsed.footer && preferredFooter)) {
+              parsed = {
+                items: combinedItems,
+                footer: preferredFooter,
+                rawText: improvedItems
+                  ? `${parsed.rawText}\n--- [Ek Okuma] ---\n${fallbackText}`
+                  : parsed.rawText,
+              };
+            }
+
+            if (parsed.items.length === 0) {
+              const blockText = await recognizeCanvas(
+                canvas,
+                undefined,
+                PSM.SINGLE_BLOCK,
+              );
+              const blockParsed = parseReceiptText(blockText);
+              if (
+                blockParsed.items.length > parsed.items.length ||
+                blockText.trim().length > parsed.rawText.trim().length
+              ) {
+                parsed = blockParsed;
+              }
             }
           }
 
@@ -191,7 +262,12 @@ export function useReceiptScanner() {
           itemsRef.current = mergedItems;
           setItems(mergedItems);
 
-          if (parsed.footer) {
+          if (
+            parsed.footer &&
+            (!footerRef.current ||
+              parsed.footer.expectedCount !== null ||
+              footerRef.current.expectedCount === null)
+          ) {
             footerRef.current = parsed.footer;
             setFooterSummary(parsed.footer);
           }

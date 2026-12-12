@@ -96,7 +96,9 @@ export function ReceiptSummaryBar({
                       <span>
                         Fiş Altı:{' '}
                         <strong>
-                          {summary.footer.expectedCount} Ürün ·{' '}
+                          {summary.footer.expectedCount !== null
+                            ? `${summary.footer.expectedCount} Ürün · `
+                            : ''}
                           {formatTurkishPrice(summary.footer.expectedTotal)} TL
                         </strong>
                       </span>

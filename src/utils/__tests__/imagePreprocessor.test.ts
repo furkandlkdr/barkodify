@@ -3,6 +3,7 @@ import {
   applyAdaptiveContrast,
   applyGaussianBlur3x3,
   computeTargetDimensions,
+  removePosUiBorders,
   toGrayscale,
 } from '../imagePreprocessor';
 
@@ -70,5 +71,51 @@ describe('imagePreprocessor pure helpers', () => {
     const enhancedDark = applyAdaptiveContrast(dark, width, height);
     expect(enhancedDark[0]).toBe(255);
     expect(enhancedDark[16 * width + 16]).toBeLessThan(30);
+  });
+
+  it('passes small images through removePosUiBorders untouched', () => {
+    const img = new Uint8Array(60 * 60).fill(255);
+    img[10 * 60 + 10] = 0;
+    const cleaned = removePosUiBorders(img, 60, 60);
+    expect(cleaned[10 * 60 + 10]).toBe(0);
+  });
+
+  it('removes horizontal divider bars and dashed focus rectangles without erasing tall text strokes', () => {
+    const width = 600;
+    const height = 260;
+    const img = new Uint8Array(width * height).fill(255);
+
+    // Solid horizontal divider bar across y=40..42
+    for (let y = 40; y <= 42; y += 1) {
+      for (let x = 20; x <= 560; x += 1) {
+        img[y * width + x] = 0;
+      }
+    }
+
+    // Parallel dashed focus box top (y=70) & bottom (y=150) spanning x=30..570
+    for (let x = 30; x <= 570; x += 6) {
+      for (let dx = 0; dx < 3; dx += 1) {
+        img[70 * width + x + dx] = 0;
+        img[71 * width + x + dx] = 0;
+        img[150 * width + x + dx] = 0;
+        img[151 * width + x + dx] = 0;
+      }
+    }
+
+    // Tall vertical digit-like stroke inside the box (x=120, y=90..120 -> height 31px)
+    for (let y = 90; y <= 120; y += 1) {
+      img[y * width + 120] = 0;
+      img[y * width + 121] = 0;
+    }
+
+    const cleaned = removePosUiBorders(img, width, height);
+
+    // Solid bar and dashed lines erased to white
+    expect(cleaned[41 * width + 200]).toBe(255);
+    expect(cleaned[70 * width + 30]).toBe(255);
+    expect(cleaned[150 * width + 30]).toBe(255);
+
+    // Tall text stroke preserved
+    expect(cleaned[105 * width + 120]).toBe(0);
   });
 });

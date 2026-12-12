@@ -36,3 +36,7 @@ Thumbs.db
 .github/hooks/
 .github/skills/
 skills-lock.json
+
+# Local test receipt photos
+examples/
+Examples/

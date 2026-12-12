@@ -18,7 +18,7 @@ export interface ReceiptItem {
 }
 
 export interface ReceiptFooterSummary {
-  expectedCount: number;
+  expectedCount: number | null;
   expectedTotal: number;
 }
 

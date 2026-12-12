@@ -214,6 +214,343 @@ export function applyAdaptiveContrast(
   return output;
 }
 
+const BORDER_DARK_THRESHOLD = 210;
+
+interface DashedLineCandidate {
+  y0: number;
+  dy: number;
+  dashes: number;
+  xMin: number;
+  xMax: number;
+}
+
+function eraseHorizontalDividerBars(
+  out: Uint8Array,
+  width: number,
+  height: number,
+): void {
+  const minSolidRun = Math.max(200, Math.round(width * 0.18));
+  const barMask = new Uint8Array(width * height);
+
+  for (let y = 0; y < height; y += 1) {
+    const rowOffset = y * width;
+    let runStart = -1;
+    let gap = 0;
+
+    for (let x = 0; x <= width; x += 1) {
+      const isDark = x < width && out[rowOffset + x] < BORDER_DARK_THRESHOLD;
+      if (isDark) {
+        if (runStart < 0) {
+          runStart = x;
+        }
+        gap = 0;
+      } else {
+        gap += 1;
+        if (runStart >= 0 && (gap > 3 || x === width)) {
+          const runEnd = x - gap;
+          if (runEnd - runStart + 1 >= minSolidRun) {
+            for (let rx = runStart; rx <= runEnd; rx += 1) {
+              barMask[rowOffset + rx] = 1;
+            }
+          }
+          runStart = -1;
+          gap = 0;
+        }
+      }
+    }
+  }
+
+  for (let y = 0; y < height; y += 1) {
+    const rowOffset = y * width;
+    for (let x = 0; x < width; x += 1) {
+      if (barMask[rowOffset + x] === 0) {
+        continue;
+      }
+      out[rowOffset + x] = 255;
+      // Clear soft antialias fringe adjacent to the divider bar without eating text
+      for (let dy = -2; dy <= 2; dy += 1) {
+        const ny = y + dy;
+        if (ny >= 0 && ny < height) {
+          const val = out[ny * width + x];
+          if (val >= 80 && val < 255) {
+            out[ny * width + x] = 255;
+          }
+        }
+      }
+    }
+  }
+}
+
+function buildThinVerticalStrokeMask(
+  img: Uint8Array,
+  width: number,
+  height: number,
+): Uint8Array {
+  const thinMask = new Uint8Array(width * height);
+  for (let x = 0; x < width; x += 1) {
+    let y = 0;
+    while (y < height) {
+      if (img[y * width + x] < BORDER_DARK_THRESHOLD) {
+        const start = y;
+        while (y < height && img[y * width + x] < BORDER_DARK_THRESHOLD) {
+          y += 1;
+        }
+        if (y - start <= 9) {
+          for (let k = start; k < y; k += 1) {
+            thinMask[k * width + x] = 1;
+          }
+        }
+      } else {
+        y += 1;
+      }
+    }
+  }
+  return thinMask;
+}
+
+function detectDashedFocusLines(
+  thinMask: Uint8Array,
+  width: number,
+  height: number,
+): DashedLineCandidate[] {
+  const maxSlopeDy = Math.round(width * 0.05);
+  const candidates: DashedLineCandidate[] = [];
+
+  for (let y0 = 20; y0 < height - 20; y0 += 3) {
+    let bestDashes = 0;
+    let bestDy = 0;
+    let bestXMin = width;
+    let bestXMax = 0;
+
+    for (let dy = -maxSlopeDy; dy <= maxSlopeDy; dy += 6) {
+      const slope = dy / width;
+      let prevDark = false;
+      let xMin = width;
+      let xMax = 0;
+      let dashRuns = 0;
+      let curRun = 0;
+
+      for (let x = 10; x < width - 10; x += 3) {
+        const yc = Math.round(y0 + slope * (x - width / 2));
+        if (yc < 2 || yc >= height - 2) {
+          continue;
+        }
+        const isThin =
+          thinMask[(yc - 2) * width + x] !== 0 ||
+          thinMask[(yc - 1) * width + x] !== 0 ||
+          thinMask[yc * width + x] !== 0 ||
+          thinMask[(yc + 1) * width + x] !== 0 ||
+          thinMask[(yc + 2) * width + x] !== 0;
+
+        if (isThin) {
+          curRun = prevDark ? curRun + 1 : 1;
+          if (x < xMin) xMin = x;
+          if (x > xMax) xMax = x;
+        } else {
+          if (prevDark && curRun >= 1 && curRun <= 10) {
+            dashRuns += 1;
+          }
+          curRun = 0;
+        }
+        prevDark = isThin;
+      }
+
+      if (
+        xMax - xMin >= width * 0.55 &&
+        dashRuns >= 58 &&
+        dashRuns > bestDashes
+      ) {
+        bestDashes = dashRuns;
+        bestDy = dy;
+        bestXMin = xMin;
+        bestXMax = xMax;
+      }
+    }
+
+    if (bestDashes >= 58) {
+      candidates.push({
+        y0,
+        dy: bestDy,
+        dashes: bestDashes,
+        xMin: bestXMin,
+        xMax: bestXMax,
+      });
+    }
+  }
+
+  candidates.sort((a, b) => b.dashes - a.dashes);
+  const refinedLines: DashedLineCandidate[] = [];
+
+  for (const cand of candidates) {
+    if (refinedLines.some((line) => Math.abs(line.y0 - cand.y0) < 35)) {
+      continue;
+    }
+
+    let bestScore = -1;
+    let bestY0 = cand.y0;
+    let bestDy = cand.dy;
+    let bestDashes = 0;
+
+    for (let oy = -3; oy <= 3; oy += 1) {
+      for (let ody = -6; ody <= 6; ody += 1) {
+        const y0 = cand.y0 + oy;
+        const dy = cand.dy + ody;
+        const slope = dy / width;
+        let hits = 0;
+        let dashes = 0;
+        let prevDark = false;
+        let curRun = 0;
+
+        for (let x = cand.xMin; x <= cand.xMax; x += 2) {
+          const yc = Math.round(y0 + slope * (x - width / 2));
+          if (yc < 1 || yc >= height - 1) {
+            continue;
+          }
+          const isThin =
+            thinMask[yc * width + x] !== 0 ||
+            thinMask[(yc - 1) * width + x] !== 0 ||
+            thinMask[(yc + 1) * width + x] !== 0;
+
+          if (isThin) {
+            hits += 1;
+            curRun = prevDark ? curRun + 1 : 1;
+          } else {
+            if (prevDark && curRun >= 1 && curRun <= 14) {
+              dashes += 1;
+            }
+            curRun = 0;
+          }
+          prevDark = isThin;
+        }
+
+        const score = dashes * 3 + hits;
+        if (score > bestScore) {
+          bestScore = score;
+          bestY0 = y0;
+          bestDy = dy;
+          bestDashes = dashes;
+        }
+      }
+    }
+
+    if (bestDashes >= 62) {
+      refinedLines.push({
+        ...cand,
+        y0: bestY0,
+        dy: bestDy,
+        dashes: bestDashes,
+      });
+    }
+    if (refinedLines.length >= 6) {
+      break;
+    }
+  }
+
+  return refinedLines;
+}
+
+/**
+ * Removes solid horizontal POS list dividers and WinForms dashed selection focus boxes
+ * without touching vertical scrollbars or eroding tall character strokes.
+ */
+export function removePosUiBorders(
+  enhanced: Uint8Array,
+  width: number,
+  height: number,
+): Uint8Array {
+  if (width < 400 || height < 200 || enhanced.length < width * height) {
+    return new Uint8Array(enhanced);
+  }
+
+  const out = new Uint8Array(enhanced);
+  eraseHorizontalDividerBars(out, width, height);
+
+  const thinMask = buildThinVerticalStrokeMask(out, width, height);
+  const lines = detectDashedFocusLines(thinMask, width, height);
+
+  let bestPair: {
+    top: DashedLineCandidate;
+    bot: DashedLineCandidate;
+    score: number;
+  } | null = null;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    for (let j = i + 1; j < lines.length; j += 1) {
+      const top = lines[i].y0 < lines[j].y0 ? lines[i] : lines[j];
+      const bot = lines[i].y0 < lines[j].y0 ? lines[j] : lines[i];
+      const boxHeight = bot.y0 - top.y0;
+      if (
+        boxHeight >= 45 &&
+        boxHeight <= 280 &&
+        Math.abs(top.dy - bot.dy) <= 12 &&
+        Math.abs(top.xMin - bot.xMin) <= 60 &&
+        Math.abs(top.xMax - bot.xMax) <= 60
+      ) {
+        const pairScore = top.dashes + bot.dashes;
+        if (!bestPair || pairScore > bestPair.score) {
+          bestPair = { top, bot, score: pairScore };
+        }
+      }
+    }
+  }
+
+  const linesToErase = bestPair
+    ? [bestPair.top, bestPair.bot]
+    : lines.filter((line) => line.dashes >= 80).slice(0, 2);
+
+  for (const line of linesToErase) {
+    const slope = line.dy / width;
+    const xStart = Math.max(0, line.xMin - 8);
+    const xEnd = Math.min(width - 1, line.xMax + 8);
+    for (let x = xStart; x <= xEnd; x += 1) {
+      const yc = Math.round(line.y0 + slope * (x - width / 2));
+      for (let off = -4; off <= 4; off += 1) {
+        const y = yc + off;
+        if (y >= 0 && y < height && thinMask[y * width + x] !== 0) {
+          out[y * width + x] = 255;
+        }
+      }
+    }
+  }
+
+  if (bestPair) {
+    const { top, bot } = bestPair;
+    const xLeft = Math.round((top.xMin + bot.xMin) / 2);
+    const xRight = Math.round((top.xMax + bot.xMax) / 2);
+    const slope = (top.dy + bot.dy) / (2 * width);
+    const yStart = Math.max(0, top.y0 - 6);
+    const yEnd = Math.min(height - 1, bot.y0 + 6);
+
+    for (const xEdge of [xLeft, xRight]) {
+      for (let y = yStart; y <= yEnd; y += 1) {
+        const xCenter = Math.round(xEdge - slope * (y - top.y0));
+        const xMin = Math.max(0, xCenter - 10);
+        const xMax = Math.min(width - 1, xCenter + 10);
+        for (let x = xMin; x <= xMax; x += 1) {
+          if (out[y * width + x] < BORDER_DARK_THRESHOLD) {
+            let l = x;
+            let r = x;
+            while (l > 0 && out[y * width + l - 1] < BORDER_DARK_THRESHOLD) {
+              l -= 1;
+            }
+            while (
+              r < width - 1 &&
+              out[y * width + r + 1] < BORDER_DARK_THRESHOLD
+            ) {
+              r += 1;
+            }
+            if (r - l + 1 <= 6) {
+              out[y * width + x] = 255;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return out;
+}
+
 async function loadImageFallback(file: File): Promise<HTMLImageElement> {
   const objectUrl = URL.createObjectURL(file);
   try {
@@ -274,10 +611,11 @@ export async function preprocessImageForOcr(
     const gray = toGrayscale(imageData.data, width, height);
     const smoothed = applyMoireSmoothing(gray, width, height);
     const enhanced = applyAdaptiveContrast(smoothed, width, height);
+    const cleaned = removePosUiBorders(enhanced, width, height);
 
     const outRgba = imageData.data;
-    for (let i = 0; i < enhanced.length; i += 1) {
-      const v = enhanced[i];
+    for (let i = 0; i < cleaned.length; i += 1) {
+      const v = cleaned[i];
       const idx = i * 4;
       outRgba[idx] = v;
       outRgba[idx + 1] = v;

@@ -48,7 +48,7 @@ export function parseTurkishPrice(raw: string): number | null {
   }
 
   let cleaned = normalizeOcrDigits(raw)
-    .replace(/\b(?:TL|T1|IL|TRY)\b/gi, '')
+    .replace(/\b(?:TL|T1|TU|IL|TRY)\b/gi, '')
     .replace(/[₺€:;]/g, '')
     .replace(/\s+/g, '');
 
